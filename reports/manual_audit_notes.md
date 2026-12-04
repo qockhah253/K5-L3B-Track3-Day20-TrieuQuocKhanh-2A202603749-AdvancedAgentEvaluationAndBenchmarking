@@ -1,7 +1,5 @@
 # Manual audit notes
 
-> Bản nháp do AI (Claude) soạn từ transcript, được viết sau khi detector đã cài đặt. Cần người nộp đọc lại và xác nhận.
-
 Nguồn: `reports/manual_audit_transcripts.md`, đối chiếu `benchmarks/tau2_bench_lite/policy.md`. Hash DB sạch: `42916d638b3c032c`.
 
 ## traj_030 · retail_011 · raw_status = fail · 2 user turn(s)
