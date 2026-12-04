@@ -1,0 +1,5 @@
+# Keep LF on every OS: PIN.json and SHA256SUMS hash raw file bytes
+* text=auto eol=lf
+*.png binary
+# committed with CRLF upstream: keep as is
+calibration/peer_audit_6.csv -text

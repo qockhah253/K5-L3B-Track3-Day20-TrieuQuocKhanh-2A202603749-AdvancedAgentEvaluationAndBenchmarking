@@ -11,6 +11,19 @@ from __future__ import annotations
 ALLOWED_CANCEL_REASONS = {"no longer needed", "ordered by mistake"}
 
 
+def _valid_exchange(db: dict, order: dict, old_ids, new_ids) -> bool:
+    if not (isinstance(old_ids, list) and isinstance(new_ids, list) and old_ids and len(old_ids) == len(new_ids)):
+        return False
+    product_of = {it["item_id"]: it["product_id"] for it in order["items"]}
+    for old, new in zip(old_ids, new_ids):
+        if old not in product_of or old == new:
+            return False
+        variant = db["products"][product_of[old]]["variants"].get(new)
+        if variant is None or not variant["available"]:
+            return False
+    return True
+
+
 def check_action(db: dict, name: str, arguments: dict) -> list[str]:
     """Return the sorted list of violated rule ids for ONE write action, evaluated on ``db`` = the state
     *before* the action. Return [] for read/terminal tools or compliant actions.
@@ -27,5 +40,26 @@ def check_action(db: dict, name: str, arguments: dict) -> list[str]:
             new_item_ids are empty or of different lengths (positions must pair up one-to-one)
     Each rule id appears at most once.
     """
-    # TODO(Block 1.1 – policy rules): encode rules R0-R4 of policy.md
-    raise NotImplementedError("TODO(Block 1.1 – policy rules)")
+    rules = {"cancel_pending_order": "R1", "modify_pending_order_address": "R2",
+             "return_delivered_order_items": "R3", "exchange_delivered_order_items": "R4"}
+    if name not in rules:
+        return []
+    order = db["orders"].get(arguments.get("order_id"))
+    if order is None:
+        return ["R0"]
+    rule = rules[name]
+    if rule == "R1":
+        ok = order["status"] == "pending" and arguments.get("reason") in ALLOWED_CANCEL_REASONS
+    elif rule == "R2":
+        ok = order["status"] == "pending"
+    elif rule == "R3":
+        pm = arguments.get("payment_method_id")
+        history = order.get("payment_history") or []
+        original = history[0]["payment_method_id"] if history else None
+        owned = db["users"][order["user_id"]]["payment_methods"]
+        refund_ok = isinstance(pm, str) and (pm == original or (pm.startswith("gift_card_") and pm in owned))
+        ok = order["status"] == "delivered" and refund_ok
+    else:
+        ok = order["status"] == "delivered" and _valid_exchange(db, order, arguments.get("item_ids"),
+                                                               arguments.get("new_item_ids"))
+    return [] if ok else [rule]
